@@ -657,12 +657,11 @@ def compute_code_vectorized(
     secondary_keys = normalize_series(secondary_raw)
 
     code = primary_raw.copy()
-    secondary_present = secondary_keys.notna()
 
     # Rules are applied in order; later matching rules intentionally override
     # previous matches on the same row.
     for rule in compiled_rules:
-        mask = secondary_present & (primary_keys == rule["primary_key"])
+        mask = primary_keys == rule["primary_key"]
 
         if rule["secondary_in_keys"] is not None:
             mask = mask & secondary_keys.isin(rule["secondary_in_keys"])

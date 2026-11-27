@@ -77,7 +77,7 @@ Le principe est d'utiliser COSIA comme couche principale car elle donne une anal
 
 Exemple de regles :
 - si `COSIA = 12` et `CarHab = 3301` (`Prairie fauchee`) ou `3302` (`Prairie paturee`) ou `8001` (`Prairie temporaire`), alors `Code_Primary_Secondary = 120` ;
-- si `COSIA = 12` et `CarHab = 3200` (`Vegetation herbacee haute`) ou `3300` (`Prairie indeterminee`), alors `Code_Primary_Secondary = 121` ;
+- si `COSIA = 12` et `CarHab = 3200` (`Vegetation herbacee haute`) ou `3300` (`Prairie indeterminee`), 4100 (fourré bas), 4200 (fourré mixte), 4300 (fourré dense), alors `Code_Primary_Secondary = 121` ;
 - sinon, la valeur d'origine de COSIA est conservee.
 
 Cela se traduit par le bloc de commande suivant a entrer dans `Intersection_Vectors.py` :
@@ -85,7 +85,7 @@ Cela se traduit par le bloc de commande suivant a entrer dans `Intersection_Vect
 ```python
 RULES: list[dict[str, Any]] = [
     {"primary": 12, "secondary_in": {3301, 3302, 8001}, "secondary_not_in": None, "output": 120},
-    {"primary": 12, "secondary_in": {3200, 3300}, "secondary_not_in": None, "output": 121},
+    {"primary": 12, "secondary_in": {3200, 3300, 4100, 4200, 4300}, "secondary_not_in": None, "output": 121},
 ]
 ```
 
