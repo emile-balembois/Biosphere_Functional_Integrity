@@ -95,14 +95,14 @@ GEOMETRY_PREPROCESSING_MODE: str = "light"
 # Recoding rules.
 # Each rule is evaluated in order.
 # If several rules match the same polygon, the last matching rule wins.
-# - primary: expected value in PRIMARY_FIELD
+# - primary: accepted value or collection of values in PRIMARY_FIELD (set, list, tuple or frozenset)
 # - secondary_in: accepted values in SECONDARY_FIELD
 # - secondary_not_in: excluded values in SECONDARY_FIELD (optional)
 # - output: value written to OUTPUT_CODE_FIELD if the rule matches
 #           (keep it integer-compatible if the result will feed Integrity_Vector.py)
 RULES: list[dict[str, Any]] = [
     {"primary": 12, "secondary_in": {3301, 3302, 8001}, "secondary_not_in": None, "output": 120}, #example from test
-    {"primary": 12, "secondary_in": {3200, 3300}, "secondary_not_in": None, "output": 121}, #example from test
+    {"primary": 12, "secondary_in": {3200, 3300, 4100, 4200, 4300}, "secondary_not_in": None, "output": 121}, #example from test
 ]
 
 # -------------------------
@@ -295,17 +295,21 @@ def compile_rules(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 f"Rule #{index} is missing required key(s): {sorted(missing_keys)}."
             )
 
-        primary_key = normalize_value(rule["primary"])
+        primary_value = rule["primary"]
+        if isinstance(primary_value, (set, list, tuple, frozenset)):
+            primary_keys = normalize_values(primary_value)
+        else:
+            primary_keys = normalize_values([primary_value])
         secondary_in = normalize_values(rule.get("secondary_in"))
         secondary_not_in = normalize_values(rule.get("secondary_not_in"))
 
-        if primary_key is None:
+        if not primary_keys:
             raise UserInputError(f"Rule #{index} has an empty 'primary' value.")
 
         compiled.append(
             {
                 **rule,
-                "primary_key": primary_key,
+                "primary_keys": primary_keys,
                 "secondary_in_keys": secondary_in,
                 "secondary_not_in_keys": secondary_not_in,
             }
@@ -316,14 +320,22 @@ def compile_rules(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def get_primary_values_requiring_overlay(compiled_rules: list[dict[str, Any]]) -> list[str]:
     """Return the normalized primary values that require the secondary layer."""
-    return sorted({rule["primary_key"] for rule in compiled_rules})
+    return sorted({
+        key
+        for rule in compiled_rules
+        for key in rule["primary_keys"]
+    })
 
 
 def get_rule_value_references(
     compiled_rules: list[dict[str, Any]],
 ) -> tuple[set[str], set[str]]:
     """Return all normalized values referenced by the rules."""
-    primary_values = {rule["primary_key"] for rule in compiled_rules}
+    primary_values = {
+        key
+        for rule in compiled_rules
+        for key in rule["primary_keys"]
+    }
     secondary_values: set[str] = set()
 
     for rule in compiled_rules:
@@ -661,7 +673,7 @@ def compute_code_vectorized(
     # Rules are applied in order; later matching rules intentionally override
     # previous matches on the same row.
     for rule in compiled_rules:
-        mask = primary_keys == rule["primary_key"]
+        mask = primary_keys.isin(rule["primary_keys"])
 
         if rule["secondary_in_keys"] is not None:
             mask = mask & secondary_keys.isin(rule["secondary_in_keys"])
